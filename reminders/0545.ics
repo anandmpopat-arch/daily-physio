@@ -1,0 +1,23 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Daily Physio//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Daily Physio
+BEGIN:VEVENT
+UID:daily-physio-0545@daily-physio.app
+DTSTAMP:20261201T000000Z
+DTSTART:20261229T054500
+DTEND:20261229T061000
+RRULE:FREQ=DAILY
+SUMMARY:Daily Physio
+DESCRIPTION:Time for today's exercises. Open Daily Physio from your Home Screen.\nhttps://anandmpopat-arch.github.io/daily-physio/
+URL:https://anandmpopat-arch.github.io/daily-physio/
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Time for Daily Physio
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+END:VCALENDAR
