@@ -1,0 +1,28 @@
+.diagram { display: block; width: 100%; height: 100%; overflow: visible; }
+.diagram path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.diagram .d-body, .diagram .d-far, .diagram .d-move, .diagram .d-ghost { stroke-width: 11; }
+.diagram .d-body { stroke: var(--fig); }
+.diagram .d-far { stroke: var(--fig-far); }
+.diagram .d-arm { stroke: var(--fig); stroke-width: 7; }
+.diagram .d-case { stroke: var(--card); stroke-width: 12; }
+.diagram .d-finger { stroke: var(--fig); stroke-width: 4; }
+.diagram .d-move { stroke: var(--accent); }
+.diagram .d-ghost { stroke: var(--accent); opacity: .2; }
+.diagram .d-head { fill: var(--fig); }
+.diagram .d-nose { fill: var(--fig); stroke: var(--fig); stroke-width: 2; }
+.diagram .d-eye { fill: var(--card); }
+.diagram .d-mouth { stroke: var(--card); stroke-width: 1.8; }
+.diagram .d-bed { fill: var(--bed); }
+.diagram .d-floor { stroke: var(--bed); stroke-width: 5; }
+.diagram .d-arrow { stroke: var(--ink); stroke-width: 3; }
+.diagram .d-lead { stroke: var(--ink-2); stroke-width: 1.5; }
+.diagram .d-lens { fill: var(--card); }
+.diagram .d-rim { fill: none; stroke: var(--ink-2); stroke-width: 2; }
+.diagram .d-big { stroke-width: 24; }
+.diagram .d-huge { stroke-width: 28; }
+.diagram .d-toe { stroke-width: 17; }
+.diagram .d-foot { fill: var(--accent); }
+.diagram .d-hand { stroke: var(--fig); stroke-width: 13; }
+.diagram .d-label { font: 600 13px/1 var(--font); fill: var(--ink); }
+.diagram .d-roller { fill: var(--roller); }
+.diagram .d-spoke { stroke: var(--card); stroke-width: 2.5; }

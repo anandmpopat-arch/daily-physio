@@ -1,0 +1,16 @@
+{
+  "name": "Daily Physio",
+  "short_name": "Daily Physio",
+  "description": "Hands-free daily exercise sessions with voice, sounds and diagrams.",
+  "lang": "en-GB",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b5c5e",
+  "theme_color": "#0b5c5e",
+  "categories": ["health", "fitness"],
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
