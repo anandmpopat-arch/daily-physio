@@ -40,7 +40,7 @@ for t in [
     # band
     "Put the band on", "Keep the band on", "Take the band off", "No band",
     # sides
-    "Right leg", "Left leg", "Right foot", "Left foot", "Right leg first", "Right foot first",
+    "Right leg", "Left leg", "Right foot", "Left foot", "Right leg first", "Right foot first", "Both legs", "Both feet",
     "Switch legs", "Turn over", "Change sides", "Next set",
     # holds and stretches
     "Tighten", "Relax", "Halfway",
@@ -123,9 +123,9 @@ def tones():
         "~end": (lambda t: np.sin(2 * np.pi * np.cumsum(1047 * (0.5 ** (t / .8))) / SR) * env(t, .01, .2, .8))(t_axis(.8)),
         # single soft bell: halfway
         "~half": bell(880, .6, .25),
-        # wood-block tick: a rep, when the voice is off
-        "~tick": (lambda t: np.sin(2 * np.pi * 1250 * t) * np.exp(-t / .018))(t_axis(.12)),
-        # up / down pairs: tighten / relax, when the voice is off
+        # wood-block tock: a rep or a count, unless the voice counts
+        "~tick": (lambda t: (np.sin(2 * np.pi * 1050 * t) + .5 * np.sin(2 * np.pi * 2620 * t)) * np.exp(-t / .04) * env(t, .001, .03, .2))(t_axis(.2)),
+        # up / down pairs: tighten / relax, unless the voice says it
         "~up": mix(.32, [(0, note(659, .15)), (.16, note(988, .16))]),
         "~down": mix(.32, [(0, note(988, .15)), (.16, note(659, .16))]),
         # fanfare: finished
