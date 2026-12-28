@@ -110,10 +110,16 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .section { margin: 22px 4px 10px; }
 .instr { font-size: 21px; line-height: 1.35; font-weight: 700; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: center; font-size: 15px; font-weight: 700; color: var(--ink-2); }
+.pair .diagram { height: auto; aspect-ratio: 320 / 200; margin-bottom: 4px; }
+.card p + .set { margin-top: 10px; }
 .pair > div { background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 8px; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--field); border-radius: 14px; padding: 4px; }
 .seg button { min-height: 44px; border-radius: 11px; font-weight: 700; color: var(--ink-2); padding: 0 10px; }
 .seg [aria-pressed=true] { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgb(0 0 0 / .15); }
+.seg button .num { margin-left: 7px; font-weight: 600; opacity: .85; }
+.hero .seg { background: rgb(0 0 0 / .2); }
+.hero .seg button { color: var(--on-teal); min-height: 48px; font-size: 17px; }
+.hero .seg [aria-pressed=true] { background: #fff; color: #0b5c5e; }
 
 /* ---- sheet ---- */
 dialog { border: 0; padding: 0; color: inherit; background: var(--bg); width: 100%; max-width: 620px; max-height: calc(100dvh - var(--top) - 20px); margin: auto auto 0; border-radius: 26px 26px 0 0; overflow: auto; overscroll-behavior: contain; }

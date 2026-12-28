@@ -1,6 +1,6 @@
 // Offline support. Every version has its own cache, filled completely before it takes over, so the app
 // never mixes old and new files. VERSION is written by tools/release.mjs.
-const VERSION = '409d78d7b8';
+const VERSION = '0ba4c21bba';
 const CACHE = `daily-physio-${VERSION}`;
 const FILES = ["./","index.html","app.css","diagrams.css","manifest.webmanifest","js/app.js","js/audio.js","js/data.js","js/dates.js","js/diagrams.js","js/plan.js","js/player.js","js/reminder.js","js/run.js","js/store.js","js/streak.js","js/ui.js","js/wake.js","audio/sounds.bin","audio/sounds.json","img/icon.svg","img/icon-180.png","img/icon-192.png","img/icon-512.png"];
 
