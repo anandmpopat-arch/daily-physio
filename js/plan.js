@@ -3,6 +3,11 @@
 //
 // A cue is { t, k, alt }: at second t play clip k. Keys starting with "~" are tones, the rest are
 // spoken. alt is the tone used instead when the voice is off.
+//
+// timing.voice sets how much is said. "full" speaks every rep, count and instruction. Otherwise only the
+// exercise, a new position, the band and 3-2-1 are spoken, and tones do the rest.
+
+import { bothSides } from './data.js';
 
 const GAP = .16;
 
@@ -26,7 +31,8 @@ export function compile(exercises, timing, dur, { from = 0, band = false, positi
   return steps;
 }
 
-export const sideName = (ex, side) => side ? `${side === 'R' ? 'Right' : 'Left'} ${ex.side}` : '';
+export const sideName = (ex, side) => side ? `${side === 'R' ? 'Right' : 'Left'} ${ex.side}` : ex.both ? bothSides(ex) : '';
+const full = timing => timing.voice === 'full';
 
 function speaker(dur, t = 0) {
   const cues = [];
@@ -51,25 +57,26 @@ function bandOff(ex, i, timing, dur, chime) {
   if (chime) s.tone('~next', 1.1);
   s.say('Take the band off', .5, '~down');
   const total = Math.max(timing.band, Math.ceil(s.t));
-  if (total - s.t > 4) s.cues.push({ t: s.t + 1.8, k: 'Take the band off' });
+  if (full(timing) && total - s.t > 4) s.cues.push({ t: s.t + 1.8, k: 'Take the band off' });
   return { type: 'bandoff', ex, i, side: null, dur: total, cues: s.cues };
 }
 
 function ready(ex, i, timing, dur, { chime, changed, bandWasOn }) {
-  const s = speaker(dur);
+  const s = speaker(dur), all = full(timing);
   // chime: true = next exercise, false = very first one, null = the band-off step has already chimed
   if (chime) s.tone('~next', 1.05);
-  else if (chime === false) s.say("Let's begin", .35);
+  else if (all && chime === false) s.say("Let's begin", .35);
   s.say(ex.name);
-  s.say(ex.position);
+  if (all || changed) s.say(ex.position);
   const bandWord = ex.band ? (bandWasOn ? 'Keep the band on' : 'Put the band on') : 'No band';
-  s.say(bandWord, GAP, ex.band ? '~up' : undefined);
-  if (ex.perSide) s.say(`Right ${ex.side} first`);
-
   const goesOn = ex.band && !bandWasOn;
+  if (all || goesOn) s.say(bandWord, GAP, ex.band ? '~up' : undefined);
+  if (ex.both) s.say(bothSides(ex));
+  else if (all && ex.perSide) s.say(`Right ${ex.side} first`);
+
   const wanted = (changed ? timing.readyChange : timing.readySame) + (goesOn ? timing.band : 0);
   const total = Math.max(wanted, Math.ceil(s.t + 4 - GAP));
-  if (goesOn && total - 4 - s.t > 5) s.cues.push({ t: s.t + 3, k: bandWord, alt: '~up' });
+  if (all && goesOn && total - 4 - s.t > 5) s.cues.push({ t: s.t + 3, k: bandWord, alt: '~up' });
   countdown(s.cues, total);
   return { type: 'ready', ex, i, side: ex.perSide ? 'R' : null, dur: total, cues: s.cues, goesOn, changed };
 }
@@ -79,7 +86,7 @@ function change(ex, i, timing, dur, side, round) {
   const stretch = ex.kind === 'stretch';
   if (stretch) s.tone('~end', .85);
   else s.tone('~switch', .55);
-  if (side) {
+  if (!full(timing)) { /* the tone says it all */ } else if (side) {
     s.say(stretch ? 'Change sides' : 'Switch legs');
     if (ex.turnOver) s.say('Turn over');
     s.say(sideName(ex, side));
@@ -105,22 +112,23 @@ function sets(steps, ex, i, timing, dur) {
 }
 
 function set(ex, timing, dur, last) {
-  const cues = [];
+  const cues = [], say = (t, word, tone) => cues.push({ t, k: full(timing) ? word : tone });
   if (ex.kind === 'reps') {
-    for (let r = 0; r < ex.reps; r++) cues.push({ t: r * timing.pace, k: String(r + 1), alt: '~tick' });
+    for (let r = 0; r < ex.reps; r++) say(r * timing.pace, String(r + 1), '~tick');
     return { dur: ex.reps * timing.pace, pace: timing.pace, cues };
   }
   if (ex.kind === 'hold') {
     const lead = 1, cycle = ex.hold + timing.holdRest;
     for (let r = 0; r < ex.reps; r++) {
       const t = lead + r * cycle;
-      cues.push({ t: t - .85, k: 'Tighten', alt: '~up' });
-      for (let c = 0; c < ex.hold; c++) cues.push({ t: t + c, k: String(c + 1), alt: '~tick' });
-      cues.push({ t: t + ex.hold, k: 'Relax', alt: '~down' });
+      say(t - .85, 'Tighten', '~up');
+      for (let c = 0; c < ex.hold; c++) say(t + c, String(c + 1), '~tick');
+      say(t + ex.hold, 'Relax', '~down');
     }
     return { dur: lead + ex.reps * cycle - timing.holdRest + 1, lead, cycle, cues };
   }
-  cues.push({ t: ex.hold / 2, k: '~half' }, { t: ex.hold / 2 + .4, k: 'Halfway' });
+  cues.push({ t: ex.hold / 2, k: '~half' });
+  if (full(timing)) cues.push({ t: ex.hold / 2 + .4, k: 'Halfway' });
   if (last) cues.push({ t: ex.hold, k: '~end' });
   return { dur: ex.hold + (last ? 1 : 0), cues };
 }

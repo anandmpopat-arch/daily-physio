@@ -1,5 +1,5 @@
 // The session screen and the finish screen.
-import { state, save, active } from './store.js';
+import { state, save, active, asDone, timingOf } from './store.js';
 import { Player } from './player.js';
 import { look, sideName } from './plan.js';
 import { mount } from './diagrams.js';
@@ -18,7 +18,7 @@ export const current = () => player; // for the test script
 
 /** Must be called directly inside a tap, so the iPhone lets sound start. */
 export function begin({ resume = null, closed } = {}) {
-  const list = active();
+  const list = active().map(e => asDone(e));
   if (!list.length || player) return;
   onClose = closed;
   audio.unlock({ speech: list.some(e => !audio.hasClip(e.name)) });
@@ -26,7 +26,7 @@ export function begin({ resume = null, closed } = {}) {
   const from = resume ? Math.max(0, list.findIndex(e => e.id === resume.exId)) : 0;
   startedAt = resume?.startedAt ?? Date.now();
   date = resume?.date ?? today();
-  player = new Player({ exercises: list, timing: { ...state.settings.timing }, from, log: { ...(resume?.log ?? {}) }, onStep: step, onFinish: finish });
+  player = new Player({ exercises: list, timing: timingOf(), from, log: { ...(resume?.log ?? {}) }, onStep: step, onFinish: finish });
   player.activeSeconds = resume?.active ?? 0;
   picKey = '';
   screen.innerHTML = layout();
@@ -166,8 +166,10 @@ function finish() {
   screen.hidden = true; screen.innerHTML = '';
   audio.stopAll();
   audio.play('~celebrate', .05);
-  audio.play('Session complete. Well done!', 2.7);
-  audio.play('Pain under the ball of the foot today, zero to ten?', 5.6);
+  if (state.settings.voice === 'full') {
+    audio.play('Session complete. Well done!', 2.7);
+    audio.play('Pain under the ball of the foot today, zero to ten?', 5.6);
+  }
   audio.haptic([80, 60, 80, 60, 200], true);
   const quiet = setTimeout(() => { audio.release(); }, 9500);
   const sleep = setTimeout(letSleep, 60000);

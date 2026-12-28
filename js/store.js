@@ -4,12 +4,13 @@ import { isDate } from './dates.js';
 const KEY = 'daily-physio';
 const TEXT_FIELDS = ['position', 'name', 'instruction', 'note', 'kind', 'side', 'turnOver', 'roll', 'seed'];
 
-const clamp = (v, lo, hi, dflt) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt; };
+const clamp = (v, lo, hi, dflt, step = 1) => { const n = Math.round(Number(v) / step) * step; return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt; };
+export const stepOf = key => key === 'pace' ? .5 : 1;
 
 export const LIMITS = {
   reps: [1, 50], rounds: [1, 10], hold: { hold: [1, 30], stretch: [5, 300], reps: [1, 300] },
   goal: [1, 5],
-  timing: { pace: [2, 12], holdRest: [2, 20], switchLegs: [4, 60], turnOver: [4, 60], readySame: [8, 60], readyChange: [8, 90], band: [4, 60], sideChange: [4, 60] },
+  timing: { pace: [2, 12], holdRest: [2, 20], switchLegs: [3, 60], turnOver: [4, 60], readySame: [6, 60], readyChange: [6, 90], band: [3, 60], sideChange: [3, 60] },
 };
 
 function cleanExercise(e) {
@@ -26,6 +27,7 @@ function cleanExercise(e) {
   out.note = out.note.slice(0, 400);
   out.reps = clamp(out.reps, ...LIMITS.reps, 10);
   out.rounds = clamp(out.rounds, ...LIMITS.rounds, 1);
+  out.quickRounds = clamp(out.quickRounds, ...LIMITS.rounds, 10);
   out.hold = clamp(out.hold, ...LIMITS.hold[out.kind], 5);
   return out;
 }
@@ -33,12 +35,15 @@ function cleanExercise(e) {
 function clean(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
   const set = s.settings || {};
-  const settings = { ...DEFAULT_SETTINGS, timing: { ...DEFAULT_SETTINGS.timing } };
-  for (const k of ['voice', 'sounds', 'haptics']) if (typeof set[k] === 'boolean') settings[k] = set[k];
+  const settings = { ...DEFAULT_SETTINGS, timing: { ...DEFAULT_SETTINGS.timing }, quick: { ...DEFAULT_SETTINGS.quick } };
+  if (['quick', 'full'].includes(set.speed)) settings.speed = set.speed;
+  // the first version only knew voice on (true) or off (false)
+  if (['brief', 'full', 'off'].includes(set.voice)) settings.voice = set.voice; else if (set.voice === false) settings.voice = 'off';
+  for (const k of ['sounds', 'haptics']) if (typeof set[k] === 'boolean') settings[k] = set[k];
   settings.goal = clamp(set.goal ?? 1, ...LIMITS.goal, 1);
   if (isDate(set.programmeStart)) settings.programmeStart = set.programmeStart;
   if (/^([01]\d|2[0-3]):(00|15|30|45)$/.test(set.reminder)) settings.reminder = set.reminder;
-  for (const [k, [lo, hi]] of Object.entries(LIMITS.timing)) settings.timing[k] = clamp(set.timing?.[k] ?? settings.timing[k], lo, hi, settings.timing[k]);
+  for (const which of ['timing', 'quick']) for (const [k, [lo, hi]] of Object.entries(LIMITS.timing)) settings[which][k] = clamp(set[which]?.[k] ?? settings[which][k], lo, hi, settings[which][k], stepOf(k));
 
   const seen = new Set();
   const exercises = (Array.isArray(s.exercises) ? s.exercises : [])
@@ -73,6 +78,16 @@ export function save() {
 
 export const active = () => state.exercises.filter(e => e.on);
 
+/** The timings of a quick or full session, plus how much is spoken. */
+export const timingOf = (speed = state.settings.speed) => ({ ...state.settings[speed === 'quick' ? 'quick' : 'timing'], voice: state.settings.voice });
+
+/** The exercise as it is done in a quick or full session. */
+export function asDone(e, speed = state.settings.speed) {
+  if (speed !== 'quick') return e;
+  const both = e.perSide && e.quickBoth;
+  return { ...e, rounds: Math.min(e.rounds, e.quickRounds), ...(both && { perSide: false, both }) };
+}
+
 export function exportText() {
   const { progress, ...rest } = state;
   return JSON.stringify({ app: 'daily-physio', exportedAt: new Date().toISOString(), ...rest }, null, 1);
@@ -94,5 +109,6 @@ export function importText(text) {
 
 export function resetNumbers() {
   state.settings.timing = { ...DEFAULT_SETTINGS.timing };
+  state.settings.quick = { ...DEFAULT_SETTINGS.quick };
   save();
 }

@@ -1,5 +1,5 @@
 import { SEED, BLANK, POSITIONS, MILESTONES, PROGRAMME_WEEKS, dose } from './data.js';
-import { state, save, active, LIMITS, exportText, importText, resetNumbers } from './store.js';
+import { state, save, active, asDone, timingOf, stepOf, LIMITS, exportText, importText, resetNumbers } from './store.js';
 import { compile, demo } from './plan.js';
 import { today, addDays, mondayOf, nice, parse, isDate, daysBetween } from './dates.js';
 import { streak, journey, earned, monthGrid } from './streak.js';
@@ -35,7 +35,8 @@ tabs.addEventListener('click', e => {
 });
 
 // ---------------------------------------------------------------- home
-const total = () => compile(active(), state.settings.timing, audio.dur).total;
+const total = speed => compile(active().map(e => asDone(e, speed)), timingOf(speed), audio.dur).total;
+const speeds = times => `<div class="seg" role="group" aria-label="Session length">${[['quick', 'Quick'], ['full', 'Full']].map(([v, l]) => `<button data-act="speed" data-v="${v}" aria-pressed="${state.settings.speed === v}">${l}${times ? `<span class="num">${mins(total(v))}</span>` : ''}</button>`).join('')}</div>`;
 
 function resumable() {
   const p = state.progress;
@@ -57,9 +58,10 @@ function home() {
   const start = `<button class="start" data-act="start"${list.length ? '' : ' disabled'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Start</button>`;
   const hero = `<section class="card hero"><div class="row between"><div>
       <h2>${s.doneToday ? 'Done for today' : n ? 'One more to go' : "Today's session"}</h2>
-      <p class="meta">${list.length ? `<b data-total>${mins(total())}</b> · ${plural(list.length, 'exercise')}` : 'No exercises are switched on'}</p>
+      <p class="meta">${list.length ? plural(list.length, 'exercise') : 'No exercises are switched on'}</p>
       ${bands.length ? `<p style="margin-top:8px"><span class="tag band">BAND</span> <span class="small">Have it within reach</span></p>` : ''}</div>
       ${ring(Math.min(1, n / goal), `<span>${s.doneToday ? icon('check') : `${n}/${goal}`}</span>`)}</div>
+    ${list.length ? speeds(true) : ''}
     ${back ? `<button class="start" data-act="resume">Resume</button><p class="meta" style="text-align:center">You stopped at ${esc(back.ex.name)} (${back.i + 1} of ${list.length})</p><button class="again" data-act="start">Start from the beginning</button>`
       : s.doneToday ? '<button class="again" data-act="start">Do another session</button>' : start}</section>`;
 
@@ -80,7 +82,7 @@ function home() {
   const badges = `<section class="card"><h2>Badges</h2><div class="badges">${MILESTONES.map(m => `<div class="badge${got.includes(m) ? ' got' : ''}"><b>${m}</b>days</div>`).join('')}</div>
     <p class="soft small" style="margin-top:12px">${s.total >= 84 ? 'You have earned every badge.' : `${plural(MILESTONES.find(m => m > s.total) - s.total, 'more day')} to your next badge. Badges count completed days and are never lost.`}</p></section>`;
 
-  const plan = `<section class="card"><h2>Today's exercises</h2><div class="list">${list.map((e, i) => `<button data-act="open" data-id="${esc(e.id)}">${exLine(e, i)}</button>`).join('')}</div></section>`;
+  const plan = `<section class="card"><h2>Today's exercises</h2><div class="list">${list.map((e, i) => `<button data-act="open" data-id="${esc(e.id)}">${exLine(asDone(e), i)}</button>`).join('')}</div></section>`;
 
   const install = ios && !installed ? `<section class="card"><h3>Put this on your Home Screen</h3><p class="soft" style="margin-top:6px">Tap Share ${icon('share').replace('class="i"', 'class="i" style="width:20px;height:20px;vertical-align:-4px"')}, then <b>Add to Home Screen</b>, and always open it from that icon. The icon keeps its own history, separate from Safari.</p></section>` : '';
 
@@ -89,8 +91,8 @@ function home() {
 }
 
 // ---------------------------------------------------------------- exercises
-const card = (e, i) => `<button class="card ex-card${e.on ? '' : ' off'}" data-act="open" data-id="${esc(e.id)}"><div class="pic">${hasDiagram(e.id) ? still(e) : '<div class="blank">No diagram</div>'}</div>
-  <div class="row between"><span class="name" style="font-size:19px">${i === null ? '' : `${i + 1}. `}${esc(e.name)}</span>${bandTag(e)}</div><span class="soft small">${esc(e.position)} · ${esc(dose(e))}</span></button>`;
+const card = (e, i) => `<button class="card ex-card${e.on ? '' : ' off'}" data-act="open" data-id="${esc(e.id)}"><div class="pic">${hasDiagram(e.id) ? still(asDone(e)) : '<div class="blank">No diagram</div>'}</div>
+  <div class="row between"><span class="name" style="font-size:19px">${i === null ? '' : `${i + 1}. `}${esc(e.name)}</span>${bandTag(e)}</div><span class="soft small">${esc(e.position)} · ${esc(dose(asDone(e)))}</span></button>`;
 
 function exercises() {
   const on = active(), off = state.exercises.filter(e => !e.on);
@@ -100,8 +102,9 @@ function exercises() {
 
 let anim = 0;
 function openExercise(id) {
-  const e = state.exercises.find(v => v.id === id);
-  if (!e) return;
+  const found = state.exercises.find(v => v.id === id);
+  if (!found) return;
+  const e = asDone(found);
   let side = 'R';
   openSheet(e.name, `<div class="row" style="flex-wrap:wrap;gap:8px"><span class="tag plain">${esc(e.position)}</span><span class="tag plain">${esc(dose(e))}</span>${bandTag(e)}</div>
     ${hasDiagram(e.id) ? `<div class="card"><div class="pic" data-pic></div></div>
@@ -117,7 +120,7 @@ function openExercise(id) {
     const loop = now => {
       if (!sheet.open || !$('[data-pic]', sheet)) return;
       const t = (now - t0) / 1000;
-      pic.set(demo(e, t, state.settings.timing));
+      pic.set(demo(e, t, timingOf()));
       anim = requestAnimationFrame(loop);
     };
     anim = requestAnimationFrame(loop);
@@ -240,21 +243,23 @@ const toggle = (path, on, label, cls = '') => `<input type="checkbox" role="swit
 const line = (label, control, hint = '') => `<div class="set"><div>${label}${hint ? `<small>${hint}</small>` : ''}</div>${control}</div>`;
 const clock = t => new Date(2000, 0, 1, ...t.split(':').map(Number)).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
 
-const SOUNDS = [['~beep', 'Countdown beep'], ['~start', 'Go'], ['5', 'Rep count'], ['~switch', 'Switch legs'], ['~half', 'Halfway through a stretch'], ['~end', 'Stretch finished'], ['~next', 'Next exercise'], ['~celebrate', 'Session complete']];
+const SOUNDS = () => [['~beep', 'Countdown beep'], ['~start', 'Go'],
+  ...(state.settings.voice === 'full' ? [['5', 'Rep count']] : [['~tick', 'Each rep, and each count of a hold'], ['~up', 'Tighten'], ['~down', 'Relax']]), ['~switch', 'Switch legs'], ['~half', 'Halfway through a stretch'], ['~end', 'Stretch finished'], ['~next', 'Next exercise'], ['~celebrate', 'Session complete']];
+
+const VOICES = [['brief', 'Less', 'Says the exercise, the band and 3, 2, 1. Ticks and tones do the rest.'], ['full', 'More', 'Also counts every rep and says every change.'], ['off', 'Off', 'Ticks and tones only.']];
 
 function settings() {
-  const s = state.settings, t = s.timing, last = state.exercises.length - 1;
+  const s = state.settings, t = timingOf(), quick = s.speed === 'quick', last = state.exercises.length - 1;
   const time = (k, label, hint) => line(label, stepper(`timing.${k}`, t[k], ' s'), hint);
   return `<header class="head"><h1>Settings</h1></header><div class="cols stack"><div class="stack">
     <section class="card"><h2>Exercises</h2><p class="soft small">Tap a name to change its numbers or the band. Use the arrows to change the order.</p>
-      <div class="list">${state.exercises.map((e, i) => `<div style="gap:6px"><button class="grow" style="text-align:left;min-height:48px" data-act="edit" data-id="${esc(e.id)}"><span class="name">${esc(e.name)}</span><br><span class="soft small">${esc(dose(e))}</span> ${bandTag(e)}</button>
+      <div class="list">${state.exercises.map((e, i) => `<div style="gap:6px"><button class="grow" style="text-align:left;min-height:48px" data-act="edit" data-id="${esc(e.id)}"><span class="name">${esc(e.name)}</span><br><span class="soft small">${esc(dose(asDone(e)))}</span> ${bandTag(e)}</button>
         <div class="move"><button data-act="move" data-i="${i}" data-by="-1" aria-label="Move ${esc(e.name)} up"${i ? '' : ' disabled'}>${icon('up')}</button><button data-act="move" data-i="${i}" data-by="1" aria-label="Move ${esc(e.name)} down"${i < last ? '' : ' disabled'}>${icon('down')}</button></div>${toggle(`on:${e.id}`, e.on, `${e.name} on or off`)}</div>`).join('')}</div>
       <button class="btn wide" style="margin-top:12px" data-act="add">Add an exercise</button></section>
     </div><div class="stack">
-    <section class="card"><h2>Voice and sounds</h2>${line('Voice', toggle('voice', s.voice, 'Voice'))}${line('Sounds', toggle('sounds', s.sounds, 'Sounds'))}${line('Vibration', toggle('haptics', s.haptics, 'Vibration'), 'Only where the device supports it')}
+    <section class="card"><h2>Voice and sounds</h2><h3 class="small">Voice</h3><div class="seg" role="group" aria-label="Voice" style="margin:8px 0">${VOICES.map(([v, l]) => `<button data-act="voice" data-v="${v}" aria-pressed="${s.voice === v}">${l}</button>`).join('')}</div><p class="soft small">${VOICES.find(([v]) => v === s.voice)[2]}</p>${line('Sounds', toggle('sounds', s.sounds, 'Sounds'))}${line('Vibration', toggle('haptics', s.haptics, 'Vibration'), 'Only where the device supports it')}
       <button class="btn wide" style="margin-top:8px" data-act="sounds">Hear what each sound means</button></section>
-    <section class="card"><h2>Timings</h2>${time('pace', 'Pace', 'per rep')}${time('holdRest', 'Rest between holds')}${time('switchLegs', 'Switching legs')}${time('turnOver', 'Turning over')}${time('readySame', 'Get ready', 'same position')}${time('readyChange', 'Get ready', 'new position')}${time('band', 'Band on or off', 'extra time')}${time('sideChange', 'Stretches: change sides')}
-      <div class="set"><b>Whole session</b><b>${active().length ? mins(total()) : '–'}</b></div><button class="link" data-act="defaults">Back to the original timings</button></section>
+    <section class="card"><h2>Session length</h2><div style="margin:12px 0">${speeds(true)}</div><p class="soft small">${quick ? 'Quick keeps every exercise and every rep, at a faster pace with shorter breaks. A few exercises use both legs together or fewer rounds: tap an exercise to change that.' : 'Full is the slower pace, one leg at a time, with every round.'} The timings below are for the ${quick ? 'quick' : 'full'} session.</p>${time('pace', 'Pace', 'per rep')}${time('holdRest', 'Rest between holds')}${time('switchLegs', 'Switching legs')}${time('turnOver', 'Turning over')}${time('readySame', 'Get ready', 'same position')}${time('readyChange', 'Get ready', 'new position')}${time('band', 'Band on or off', 'extra time')}${time('sideChange', 'Stretches: change sides')}<button class="link" data-act="defaults">Back to the original timings</button></section>
     <section class="card"><h2>Goal and programme</h2>${line('Sessions a day', stepper('goal', s.goal))}${line('Programme start', `<input type="date" class="pick" data-act="programme" value="${s.programmeStart ?? ''}" aria-label="Programme start date">`, s.programmeStart ? `Review ${nice(journey(s.programmeStart).review)}` : '')}</section>
     <section class="card"><h2>Daily reminder</h2><p class="soft small">Adds a repeating event to your calendar, with an alert and a link to the app.</p>
       <div class="set"><label for="when">Time</label><select id="when" class="pick" data-act="time">${TIMES.map(v => `<option value="${v}"${v === s.reminder ? ' selected' : ''}>${clock(v)}</option>`).join('')}</select></div>
@@ -275,9 +280,10 @@ function editExercise(id) {
       <label class="field">Type<select data-field="kind">${kinds.map(([v, l]) => `<option value="${v}"${v === e.kind ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="field">Instruction<textarea data-field="instruction" maxlength="400">${esc(e.instruction)}</textarea></label>
       <label class="field">Note (shown in amber)<textarea data-field="note" maxlength="400">${esc(e.note)}</textarea></label></div>` : ''}
-    <div class="card">${e.kind === 'stretch' ? '' : line('Reps', stepper(p('reps'), e.reps))}${line('Rounds', stepper(p('rounds'), e.rounds))}
+    <div class="card">${e.kind === 'stretch' ? '' : line('Reps', stepper(p('reps'), e.reps))}${line('Rounds', stepper(p('rounds'), e.rounds))}${e.rounds > 1 ? line('Rounds in a quick session', stepper(p('quickRounds'), Math.min(e.rounds, e.quickRounds))) : ''}
       ${e.kind === 'reps' ? '' : line(e.kind === 'hold' ? 'Hold (counts)' : e.roll ? 'Time (seconds)' : 'Hold (seconds)', stepper(p('hold'), e.hold))}
       ${line(`Each ${e.side} separately`, toggle(p('perSide'), e.perSide, 'Each side separately'), 'Right first, then left')}
+      ${e.perSide && (own || SEED.find(v => v.id === e.id).quickBoth) ? line('Both together in a quick session', toggle(p('quickBoth'), e.quickBoth, 'Both together in a quick session')) : ''}
       ${line('Uses band', toggle(p('band'), e.band, 'Uses band', 'is-band'), e.band ? 'Shown and spoken every time' : e.bandAsk ? 'Not confirmed. Ask your physio' : '')}
       ${line('Switched on', toggle(p('on'), e.on, 'Switched on'))}
       ${own ? line('Turn over between sides', toggle(p('turnOver'), e.turnOver, 'Turn over between sides')) : ''}</div>
@@ -291,13 +297,14 @@ function setPath(path, change) {
   if (path.startsWith('on:')) { const e = state.exercises.find(v => v.id === path.slice(3)); e.on = change(e.on); return; }
   if (path.startsWith('ex:')) {
     const key = path.slice(path.lastIndexOf(':') + 1), e = state.exercises.find(v => v.id === path.slice(3, path.lastIndexOf(':')));
+    if (key === 'quickRounds') { e[key] = change(Math.min(e.rounds, e[key]), [1, e.rounds], 1); return; }
     const lim = key === 'hold' ? LIMITS.hold[e.kind] : LIMITS[key];
     e[key] = change(e[key], lim, key === 'hold' && e.kind === 'stretch' ? 5 : 1);
     return;
   }
   const inTiming = path.startsWith('timing.');
-  const obj = inTiming ? state.settings.timing : state.settings, key = inTiming ? path.slice(7) : path;
-  obj[key] = change(obj[key], inTiming ? LIMITS.timing[key] : LIMITS[key], 1);
+  const obj = inTiming ? state.settings[state.settings.speed === 'quick' ? 'quick' : 'timing'] : state.settings, key = inTiming ? path.slice(7) : path;
+  obj[key] = change(obj[key], inTiming ? LIMITS.timing[key] : LIMITS[key], stepOf(key));
 }
 
 function again() { // redraw whatever is open, keeping the scroll position and focus
@@ -328,7 +335,7 @@ function hand(name, type, text) {
 }
 
 function soundTest() {
-  openSheet('What each sound means', `<div class="card"><div class="list">${SOUNDS.map(([k, l]) => `<button data-hear="${k}">${icon('play')}<span class="grow name">${l}</span></button>`).join('')}</div></div><p class="soft">Turn the volume up now, so you can follow with your eyes closed.</p>`);
+  openSheet('What each sound means', `<div class="card"><div class="list">${SOUNDS().map(([k, l]) => `<button data-hear="${k}">${icon('play')}<span class="grow name">${l}</span></button>`).join('')}</div></div><p class="soft">Turn the volume up now, so you can follow with your eyes closed.</p>`);
   audio.unlock();
   sheet.querySelectorAll('[data-hear]').forEach(b => b.addEventListener('click', () => { audio.stopAll(); audio.play(b.dataset.hear, .05); }));
   sheet.addEventListener('close', () => audio.release(), { once: true });
@@ -344,6 +351,8 @@ const acts = {
   close: () => sheet.close(),
   pain: d => editPain(d.id),
   range(d) { range = d.v; render(); },
+  speed(d) { state.settings.speed = d.v; save(); render(); },
+  voice(d) { state.settings.voice = d.v; save(); render(); },
   all() { showAll = true; render(); },
   month(d) { const [y, m] = month.split('-').map(Number), n = new Date(y, m - 1 + +d.by, 1, 12); month = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`; render(); },
   step(d) { setPath(d.path, (v, [lo, hi], by) => { const n = by === 5 ? Math.round(v / 5) * 5 : v; return Math.min(hi, Math.max(lo, n + d.by * by)); }); save(); again(); },

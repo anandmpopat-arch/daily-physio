@@ -95,6 +95,7 @@ const D = {
     return {
       native: 'R',
       still: () => backBody + P('d-far', backLeg(0)),
+      together: () => backBody, // both legs move, so the far one is hidden behind the near one
       parts: p => [['d-move', line(HIP, ankle, at(ankle, 23, foot(p)))]],
       after: p => lens(c, rad, [ankle[0], 118], P('d-ghost d-big', line(ank, at(ank, 46, foot(0)))) + P('d-ghost d-big', line(ank, at(ank, 46, foot(1)))) + `<path class="d-move d-big" data-big d="${big(p)}"/>`)
         + arc(ank, 66, 104, 52, true),
@@ -110,6 +111,7 @@ const D = {
     return {
       native: 'R',
       still: () => backBody + P('d-far', backLeg(0)),
+      together: () => backBody, // both legs move, so the far one is hidden behind the near one
       parts: () => [['d-move', backLeg(0)]],
       after: p => lens(c, rad, [206, 134],
         `<rect class="d-bed" x="150" y="98" width="150" height="40"/><path class="d-move d-huge" data-big d="${leg(p)}"/><path class="d-move d-huge" data-hand d="${thigh(p)}"/>`)
@@ -272,11 +274,11 @@ export const hasDiagram = id => id in D;
 
 const mirrorAnchor = { start: 'end', end: 'start', middle: 'middle' };
 
-function draw(id, side, p, ghost) {
+function draw(id, side, p, ghost, both) {
   const d = D[id], flip = (side || 'R') !== d.native;
   const head = d.head ? `<g data-head transform="translate(${d.head(p).map(r).join(' ')})">${headSide([0, 0], d.headR, d.nose)}</g>` : '';
   const labels = (d.labels || []).map(l => `<text class="d-label" x="${flip ? W - l.x : l.x}" y="${l.y}" text-anchor="${flip ? mirrorAnchor[l.a] : l.a}">${l.t}</text>`).join('');
-  return `<g${flip ? ` transform="translate(${W} 0) scale(-1 1)"` : ''}>${d.still()}${ghost && d.ghost ? d.ghost() : ''}`
+  return `<g${flip ? ` transform="translate(${W} 0) scale(-1 1)"` : ''}>${both && d.together ? d.together() : d.still()}${ghost && d.ghost ? d.ghost() : ''}`
     + d.parts(p).map(([cls, path]) => `<path data-part class="${cls}" d="${path}"/>`).join('') + head
     + (d.after ? d.after(p) : '') + (d.over ? d.over() : '') + `</g>${labels}`;
 }
@@ -284,7 +286,7 @@ function draw(id, side, p, ghost) {
 /** Static picture. */
 export function still(ex, { side = 'R', p = 0, ghost = true } = {}) {
   if (!hasDiagram(ex.id)) return '';
-  return `<svg class="diagram" viewBox="0 0 ${W} ${H}" role="img" aria-label="${ex.name.replace(/"/g, '')} diagram">${draw(ex.id, side, p, ghost)}</svg>`;
+  return `<svg class="diagram" viewBox="0 0 ${W} ${H}" role="img" aria-label="${ex.name.replace(/"/g, '')} diagram">${draw(ex.id, side, p, ghost, ex.both)}</svg>`;
 }
 
 /** Animated picture: call set(p) with p from 0 (start position) to 1 (end position). */

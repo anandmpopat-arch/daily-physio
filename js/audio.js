@@ -91,7 +91,7 @@ export function release() {
   try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch { /* not supported */ }
 }
 
-const allowed = k => k[0] === '~' ? state.settings.sounds : state.settings.voice;
+const allowed = k => k[0] === '~' ? state.settings.sounds : state.settings.voice !== 'off';
 
 /** Play clip k after delay seconds; alt is a tone that stands in when the voice is off. */
 export function play(k, delay = 0, alt) {
